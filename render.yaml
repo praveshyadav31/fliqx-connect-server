@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: fliqx-connect-relay
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
