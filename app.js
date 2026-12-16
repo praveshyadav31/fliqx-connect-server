@@ -1,6 +1,8 @@
 (() => {
   const isTouchDevice =
-    "ontouchstart" in window || navigator.maxTouchPoints > 0;
+    Boolean(window.matchMedia && window.matchMedia("(pointer: coarse)").matches) &&
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+  let lastRealTouchAt = 0;
 
   const PRESETS = {
     balanced: { quality: 65, max_width: 1600, fps: 20 },
@@ -60,6 +62,7 @@
   const filesPanel = document.getElementById("files-panel");
   const filePicker = document.getElementById("file-picker");
   const btnUploadFiles = document.getElementById("btn-upload-files");
+  const btnDownloadRemoteFile = document.getElementById("btn-download-remote-file");
   const fileTransferList = document.getElementById("file-transfer-list");
 
   const clipboardPanel = document.getElementById("clipboard-panel");
@@ -240,10 +243,25 @@
 
       case "clipboard_data":
         clipboardTextarea.value = msg.clipboard || "";
+        if (msg.clipboard && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(msg.clipboard).catch(() => {});
+        }
         break;
 
       case "file_complete":
         updateFileStatus(msg.file_id, msg.message || "Delivered!");
+        if (autoPasteFileIds.has(msg.file_id)) {
+          autoPasteFileIds.delete(msg.file_id);
+          sendJSON({ type: "keyboard", action: "combo", key: "ctrl+v" });
+        }
+        break;
+
+      case "remote_file_chunk":
+        handleRemoteFileChunk(msg);
+        break;
+
+      case "remote_file_error":
+        showTransferNotice(msg.message || "Could not fetch file from Remote PC.");
         break;
     }
   }
@@ -452,11 +470,14 @@
     return "left";
   }
 
-  // DESKTOP MOUSE CONTROL
+  // DESKTOP MOUSE CONTROL (Works on all PCs, including touchscreen Windows laptops!)
   remoteCanvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
   remoteCanvas.addEventListener("mousemove", (e) => {
-    if (!connected || isTouchDevice) return;
+    if (!connected || performance.now() - lastRealTouchAt < 450) return;
+    if (!virtualCursor.classList.contains("hidden")) {
+      virtualCursor.classList.add("hidden");
+    }
     const now = performance.now();
     if (now - lastMoveSentAt < 18) return; // ~55 Hz smooth throttle
     lastMoveSentAt = now;
@@ -467,7 +488,7 @@
   });
 
   remoteCanvas.addEventListener("mousedown", (e) => {
-    if (!connected || isTouchDevice) return;
+    if (!connected || performance.now() - lastRealTouchAt < 450) return;
     screenStage.focus();
     const pt = getNormalizedCoords(e.clientX, e.clientY);
     cursorX = pt.x;
@@ -476,13 +497,13 @@
   });
 
   remoteCanvas.addEventListener("mouseup", (e) => {
-    if (!connected || isTouchDevice) return;
+    if (!connected || performance.now() - lastRealTouchAt < 450) return;
     const pt = getNormalizedCoords(e.clientX, e.clientY);
     emitMouse("up", buttonName(e.button), pt.x, pt.y);
   });
 
   remoteCanvas.addEventListener("dblclick", (e) => {
-    if (!connected || isTouchDevice) return;
+    if (!connected || performance.now() - lastRealTouchAt < 450) return;
     const pt = getNormalizedCoords(e.clientX, e.clientY);
     emitMouse("dblclick", "left", pt.x, pt.y);
   });
@@ -512,6 +533,7 @@
     "touchstart",
     (e) => {
       if (!connected) return;
+      lastRealTouchAt = performance.now();
       if (e.touches.length === 1) {
         const t = e.touches[0];
         touchStartX = lastTouchX = t.clientX;
@@ -534,6 +556,7 @@
     "touchmove",
     (e) => {
       if (!connected) return;
+      lastRealTouchAt = performance.now();
       if (zoomPercent > 100 && e.touches.length === 2) {
         // Allow two-finger scroll/pan when zoomed
         return;
@@ -585,6 +608,7 @@
     "touchend",
     (e) => {
       if (!connected) return;
+      lastRealTouchAt = performance.now();
       const duration = performance.now() - touchStartTime;
 
       if (touchMode === "direct") {
@@ -630,6 +654,21 @@
 
   window.addEventListener("keydown", (e) => {
     if (!connected || isTypingInUI(e.target)) return;
+
+    // Allow native browser paste event on Ctrl+V so files, screenshots & text paste seamlessly!
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "v") {
+      sendJSON({ type: "keyboard", action: "up", key: "Control", code: "ControlLeft" });
+      return;
+    }
+
+    // On Ctrl+C, execute atomic combo on Remote PC (which also auto-syncs copied text back!)
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "c") {
+      e.preventDefault();
+      sendJSON({ type: "keyboard", action: "up", key: "Control", code: "ControlLeft" });
+      sendJSON({ type: "keyboard", action: "combo", key: "ctrl+c" });
+      return;
+    }
+
     e.preventDefault();
     sendJSON({
       type: "keyboard",
@@ -783,7 +822,10 @@
     sendJSON({ type: "clipboard_get" });
   });
 
-  // FILE TRANSFER (Chunked Base64 over WebSocket)
+  // FILE TRANSFER (Two-Way + Drag & Drop + Ctrl+V Paste!)
+  const autoPasteFileIds = new Set();
+  const incomingDownloads = new Map();
+
   function arrayBufferToBase64(bytes) {
     let binary = "";
     const len = bytes.byteLength;
@@ -793,6 +835,24 @@
     return btoa(binary);
   }
 
+  function base64ToUint8Array(b64) {
+    if (!b64) return new Uint8Array(0);
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) {
+      out[i] = bin.charCodeAt(i);
+    }
+    return out;
+  }
+
+  function showTransferNotice(text) {
+    filesPanel.classList.remove("hidden");
+    const item = document.createElement("div");
+    item.className = "transfer-item";
+    item.innerHTML = `<div class="ft-status">${text}</div>`;
+    fileTransferList.prepend(item);
+  }
+
   function updateFileStatus(fileId, statusText) {
     const el = document.getElementById(`ft-${fileId}`);
     if (el) {
@@ -800,17 +860,62 @@
     }
   }
 
-  btnUploadFiles.addEventListener("click", async () => {
-    const files = Array.from(filePicker.files || []);
+  function handleRemoteFileChunk(msg) {
+    if (!msg.file_id || !msg.file_name) return;
+    filesPanel.classList.remove("hidden");
+
+    let dl = incomingDownloads.get(msg.file_id);
+    if (!dl) {
+      dl = { chunks: [], received: 0, total: msg.file_size || 0, name: msg.file_name };
+      incomingDownloads.set(msg.file_id, dl);
+
+      const item = document.createElement("div");
+      item.className = "transfer-item";
+      item.id = `ft-${msg.file_id}`;
+      item.innerHTML = `<strong>⬇ ${msg.file_name}</strong><div class="ft-status">Downloading 0%...</div>`;
+      fileTransferList.prepend(item);
+    }
+
+    if (msg.file_data) {
+      const bytes = base64ToUint8Array(msg.file_data);
+      dl.chunks.push(bytes);
+      dl.received += bytes.byteLength;
+    }
+
+    if (dl.total > 0) {
+      const pct = Math.min(100, Math.round((dl.received / dl.total) * 100));
+      updateFileStatus(msg.file_id, `Downloading ${pct}%...`);
+    }
+
+    if (msg.eof) {
+      incomingDownloads.delete(msg.file_id);
+      const blob = new Blob(dl.chunks, { type: "application/octet-stream" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = dl.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 15000);
+      updateFileStatus(msg.file_id, `Downloaded to your PC (${Math.round(dl.received / 1024) || 1} KB)!`);
+    }
+  }
+
+  async function uploadFileList(files, { autoPasteOnRemote = false } = {}) {
     if (!files.length || !connected) return;
+    filesPanel.classList.remove("hidden");
 
     const CHUNK_SIZE = 48 * 1024;
     for (const file of files) {
       const fileId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      if (autoPasteOnRemote) {
+        autoPasteFileIds.add(fileId);
+      }
       const item = document.createElement("div");
       item.className = "transfer-item";
       item.id = `ft-${fileId}`;
-      item.innerHTML = `<strong>${file.name}</strong><div class="ft-status">Uploading 0%...</div>`;
+      item.innerHTML = `<strong>⬆ ${file.name}</strong><div class="ft-status">Uploading 0%...</div>`;
       fileTransferList.prepend(item);
 
       const buf = await file.arrayBuffer();
@@ -844,7 +949,57 @@
         await new Promise((r) => setTimeout(r, 8));
       }
     }
+  }
+
+  btnUploadFiles.addEventListener("click", async () => {
+    const files = Array.from(filePicker.files || []);
+    await uploadFileList(files, { autoPasteOnRemote: false });
     filePicker.value = "";
+  });
+
+  if (btnDownloadRemoteFile) {
+    btnDownloadRemoteFile.addEventListener("click", () => {
+      if (!connected) return;
+      sendJSON({ type: "request_remote_file" });
+    });
+  }
+
+  // Drag & Drop files directly onto the Remote Desktop window
+  window.addEventListener("dragover", (e) => {
+    if (!connected) return;
+    e.preventDefault();
+  });
+
+  window.addEventListener("drop", (e) => {
+    if (!connected) return;
+    e.preventDefault();
+    const files = Array.from(e.dataTransfer?.files || []);
+    if (files.length > 0) {
+      uploadFileList(files, { autoPasteOnRemote: false });
+    }
+  });
+
+  // Seamless Ctrl+V Paste for BOTH Files/Images AND Text!
+  window.addEventListener("paste", (e) => {
+    if (!connected || isTypingInUI(e.target)) return;
+    e.preventDefault();
+
+    const files = Array.from(e.clipboardData?.files || []);
+    if (files.length > 0) {
+      uploadFileList(files, { autoPasteOnRemote: true });
+      return;
+    }
+
+    const txt = e.clipboardData?.getData("text/plain") || "";
+    if (txt) {
+      sendJSON({
+        type: "clipboard_set_and_paste",
+        clipboard: txt,
+      });
+    } else {
+      // Fallback: trigger Ctrl+V on Remote PC (for files copied inside the Remote PC itself)
+      sendJSON({ type: "keyboard", action: "combo", key: "ctrl+v" });
+    }
   });
 
   // Auto-connect if launched from Desktop App (?id=...&pw=...)
