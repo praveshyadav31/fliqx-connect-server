@@ -4,12 +4,9 @@
     /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
   let lastRealTouchAt = 0;
 
-  const PRESETS = {
-    fast: { quality: 44, max_width: 1280, fps: 26 },
-    balanced: { quality: 54, max_width: 1440, fps: 24 },
-    hd: { quality: 76, max_width: 1920, fps: 24 },
-    mobile: { quality: 40, max_width: 1152, fps: 15 },
-  };
+  const FAST_PRESET = isTouchDevice
+    ? { quality: 36, max_width: 1152, fps: 18 }
+    : { quality: 40, max_width: 1280, fps: 30 };
 
   // DOM elements
   const loginView = document.getElementById("login-view");
@@ -17,14 +14,12 @@
   const connectForm = document.getElementById("connect-form");
   const partnerIdInput = document.getElementById("partner-id");
   const partnerPwInput = document.getElementById("partner-pw");
-  const qualityPresetSelect = document.getElementById("quality-preset");
   const loginError = document.getElementById("login-error");
   const serverStatusPill = document.getElementById("server-status-pill");
 
   const remoteHostnameEl = document.getElementById("remote-hostname");
   const remoteStatsEl = document.getElementById("remote-stats");
   const monitorSelect = document.getElementById("monitor-select");
-  const streamPreset = document.getElementById("stream-preset");
   const btnModeToggle = document.getElementById("btn-mode-toggle");
   const btnKbdBar = document.getElementById("btn-kbd-bar");
   const btnClipboard = document.getElementById("btn-clipboard");
@@ -35,10 +30,12 @@
   const btnDisconnect = document.getElementById("btn-disconnect");
 
   const keyboardDrawer = document.getElementById("keyboard-drawer");
+  const liveKbdInput = document.getElementById("live-kbd-input");
   const mobileTextInput = document.getElementById("mobile-text-input");
   const btnSendText = document.getElementById("btn-send-text");
   const btnKeyBksp = document.getElementById("btn-key-bksp");
   const btnKeyEnter = document.getElementById("btn-key-enter");
+  const mobOpenKbd = document.getElementById("mob-open-kbd");
 
   const screenStage = document.getElementById("screen-stage");
   const remoteCanvas = document.getElementById("remote-canvas");
@@ -108,12 +105,6 @@
       serverStatusPill.textContent = "Relay Ready";
     });
 
-  if (isTouchDevice) {
-    qualityPresetSelect.value = "mobile";
-  } else {
-    qualityPresetSelect.value = "fast";
-  }
-
   function detectDeviceName() {
     const ua = navigator.userAgent || "";
     if (/Android/i.test(ua)) return "Android Mobile";
@@ -148,7 +139,7 @@
     sendJSON({ type: "ping" });
   }, 25000);
 
-  function startSession(rawID, password, presetName) {
+  function startSession(rawID, password) {
     clearError();
     const cleanID = rawID.replace(/\D/g, "");
     if (cleanID.length !== 9) {
@@ -160,8 +151,7 @@
       return;
     }
 
-    const preset = PRESETS[presetName] || PRESETS.balanced;
-    streamPreset.value = presetName;
+    const preset = FAST_PRESET;
 
     if (ws) {
       ws.close();
@@ -216,6 +206,9 @@
 
       case "auth_ok":
         connected = true;
+        if (document.activeElement) {
+          document.activeElement.blur?.();
+        }
         loginView.classList.remove("active");
         workspaceView.classList.add("active");
         waitingOverlay.classList.remove("hidden");
@@ -379,31 +372,29 @@
   // Form submit
   connectForm.addEventListener("submit", (e) => {
     e.preventDefault();
-    startSession(
-      partnerIdInput.value,
-      partnerPwInput.value,
-      qualityPresetSelect.value
-    );
+    startSession(partnerIdInput.value, partnerPwInput.value);
   });
 
   btnDisconnect.addEventListener("click", () => {
     endWorkspace("");
   });
 
-  // Stream settings & Monitor switch
+  // Monitor switch (always keeps Ultra-Fast stream parameters)
   function pushStreamConfig() {
-    const p = PRESETS[streamPreset.value] || PRESETS.balanced;
     sendJSON({
       type: "stream_config",
       monitor_index: Number(monitorSelect.value || 0),
-      quality: p.quality,
-      max_width: p.max_width,
-      fps: p.fps,
+      quality: FAST_PRESET.quality,
+      max_width: FAST_PRESET.max_width,
+      fps: FAST_PRESET.fps,
     });
   }
 
-  monitorSelect.addEventListener("change", pushStreamConfig);
-  streamPreset.addEventListener("change", pushStreamConfig);
+  monitorSelect.addEventListener("change", () => {
+    pushStreamConfig();
+    monitorSelect.blur();
+    screenStage.focus();
+  });
 
   // Zoom slider
   zoomRange.addEventListener("input", () => {
@@ -505,23 +496,43 @@
     emitMouse("move", "left", pt.x, pt.y);
   });
 
+  let mouseButtonHeld = null;
+
   remoteCanvas.addEventListener("mousedown", (e) => {
     if (!connected || performance.now() - lastRealTouchAt < 450) return;
+    e.preventDefault();
+    if (moveSettleTimer) {
+      clearTimeout(moveSettleTimer);
+      moveSettleTimer = null;
+    }
+    if (document.activeElement && document.activeElement !== screenStage) {
+      document.activeElement.blur?.();
+    }
     screenStage.focus();
     const pt = getNormalizedCoords(e.clientX, e.clientY);
     cursorX = pt.x;
     cursorY = pt.y;
-    emitMouse("down", buttonName(e.button), pt.x, pt.y);
+    const btn = buttonName(e.button);
+    mouseButtonHeld = btn;
+    emitMouse("down", btn, pt.x, pt.y);
   });
 
-  remoteCanvas.addEventListener("mouseup", (e) => {
+  window.addEventListener("mouseup", (e) => {
     if (!connected || performance.now() - lastRealTouchAt < 450) return;
+    if (!mouseButtonHeld && e.target !== remoteCanvas) return;
+    if (moveSettleTimer) {
+      clearTimeout(moveSettleTimer);
+      moveSettleTimer = null;
+    }
     const pt = getNormalizedCoords(e.clientX, e.clientY);
-    emitMouse("up", buttonName(e.button), pt.x, pt.y);
+    const btn = mouseButtonHeld || buttonName(e.button);
+    mouseButtonHeld = null;
+    emitMouse("up", btn, pt.x, pt.y);
   });
 
   remoteCanvas.addEventListener("dblclick", (e) => {
     if (!connected || performance.now() - lastRealTouchAt < 450) return;
+    e.preventDefault();
     const pt = getNormalizedCoords(e.clientX, e.clientY);
     emitMouse("dblclick", "left", pt.x, pt.y);
   });
@@ -665,9 +676,11 @@
 
   // PHYSICAL KEYBOARD FORWARDING (PC Mode)
   function isTypingInUI(target) {
-    if (!target) return false;
+    if (!target || target === screenStage || target === remoteCanvas) return false;
     const tag = target.tagName;
-    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+    if (tag !== "INPUT" && tag !== "TEXTAREA") return false;
+    // Ignore hidden login inputs once workspace is active!
+    return target.offsetParent !== null;
   }
 
   window.addEventListener("keydown", (e) => {
@@ -707,17 +720,66 @@
     });
   });
 
-  // MOBILE & TOOLBAR KEYBOARD DRAWER
-  btnKbdBar.addEventListener("click", () => {
+  // MOBILE & TOOLBAR KEYBOARD DRAWER (1-Tap Live Mobile Typing + Full Paste Box)
+  function resetLiveKbdSentinel() {
+    if (!liveKbdInput) return;
+    liveKbdInput.value = " ";
+    try {
+      liveKbdInput.setSelectionRange(1, 1);
+    } catch (_) {}
+  }
+
+  function toggleMobileKeyboard() {
     keyboardDrawer.classList.toggle("hidden");
-    btnKbdBar.classList.toggle(
-      "active-btn",
-      !keyboardDrawer.classList.contains("hidden")
-    );
-    if (!keyboardDrawer.classList.contains("hidden")) {
-      mobileTextInput.focus();
+    const isOpen = !keyboardDrawer.classList.contains("hidden");
+    btnKbdBar.classList.toggle("active-btn", isOpen);
+    if (mobOpenKbd) {
+      mobOpenKbd.classList.toggle("active-drag", isOpen);
     }
-  });
+    if (isOpen) {
+      if (liveKbdInput) {
+        resetLiveKbdSentinel();
+        liveKbdInput.focus();
+      } else {
+        mobileTextInput.focus();
+      }
+    }
+  }
+
+  btnKbdBar.addEventListener("click", toggleMobileKeyboard);
+  if (mobOpenKbd) {
+    mobOpenKbd.addEventListener("click", toggleMobileKeyboard);
+  }
+
+  if (liveKbdInput) {
+    liveKbdInput.addEventListener("focus", resetLiveKbdSentinel);
+
+    liveKbdInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        sendJSON({ type: "keyboard", action: "press", key: "Enter" });
+        resetLiveKbdSentinel();
+      } else if (e.key === "Backspace" && liveKbdInput.value === " ") {
+        e.preventDefault();
+        sendJSON({ type: "keyboard", action: "press", key: "Backspace" });
+      }
+    });
+
+    liveKbdInput.addEventListener("input", () => {
+      const val = liveKbdInput.value;
+      if (val === "") {
+        sendJSON({ type: "keyboard", action: "press", key: "Backspace" });
+      } else if (val.startsWith(" ") && val.length > 1) {
+        const added = val.slice(1);
+        sendJSON({ type: "keyboard", action: "text", text: added });
+      } else if (!val.startsWith(" ")) {
+        if (val.length > 0) {
+          sendJSON({ type: "keyboard", action: "text", text: val });
+        }
+      }
+      resetLiveKbdSentinel();
+    });
+  }
 
   function flushMobileText() {
     const val = mobileTextInput.value;
@@ -1032,6 +1094,6 @@
     partnerPwInput.value = qPw;
   }
   if (qId && qPw) {
-    startSession(qId, qPw, qualityPresetSelect.value);
+    startSession(qId, qPw);
   }
 })();
