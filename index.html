@@ -47,9 +47,10 @@
         <div class="field">
           <label for="quality-preset">Connection Mode</label>
           <select id="quality-preset">
-            <option value="balanced">Balanced (Recommended - 20 FPS)</option>
-            <option value="hd">High Quality LAN / Wi-Fi (25 FPS HD)</option>
-            <option value="mobile">Fast Mobile Data / 4G (12 FPS Low Data)</option>
+            <option value="fast">Ultra Fast — Zero Mouse Lag (Recommended)</option>
+            <option value="balanced">Balanced Quality (24 FPS)</option>
+            <option value="hd">HD Sharp Text (High Speed Wi-Fi)</option>
+            <option value="mobile">Mobile Data Saver (4G/5G)</option>
           </select>
         </div>
 
@@ -81,7 +82,8 @@
 
       <div class="topbar-actions">
         <select id="monitor-select" class="compact-select" title="Switch Monitor"></select>
-        <select id="stream-preset" class="compact-select" title="Stream Quality">
+        <select id="stream-preset" class="compact-select" title="Stream Speed &amp; Quality">
+          <option value="fast">Ultra Fast</option>
           <option value="balanced">Balanced</option>
           <option value="hd">HD Quality</option>
           <option value="mobile">Mobile Fast</option>
