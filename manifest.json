@@ -1,0 +1,10 @@
+{
+  "name": "Fliqx Connect — Remote Support",
+  "short_name": "Fliqx Connect",
+  "description": "Fliqx Smart Solution (fliqxsmartsolution.com) — PC & Mobile Remote Control",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#0f172a",
+  "orientation": "any"
+}
