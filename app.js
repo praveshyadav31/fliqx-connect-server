@@ -5,9 +5,10 @@
   let lastRealTouchAt = 0;
 
   const PRESETS = {
-    balanced: { quality: 65, max_width: 1600, fps: 20 },
-    hd: { quality: 82, max_width: 2560, fps: 26 },
-    mobile: { quality: 48, max_width: 1280, fps: 12 },
+    fast: { quality: 44, max_width: 1280, fps: 26 },
+    balanced: { quality: 54, max_width: 1440, fps: 24 },
+    hd: { quality: 76, max_width: 1920, fps: 24 },
+    mobile: { quality: 40, max_width: 1152, fps: 15 },
   };
 
   // DOM elements
@@ -108,7 +109,9 @@
     });
 
   if (isTouchDevice) {
-    qualityPresetSelect.value = "balanced";
+    qualityPresetSelect.value = "mobile";
+  } else {
+    qualityPresetSelect.value = "fast";
   }
 
   function detectDeviceName() {
@@ -473,17 +476,32 @@
   // DESKTOP MOUSE CONTROL (Works on all PCs, including touchscreen Windows laptops!)
   remoteCanvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
+  let moveSettleTimer = null;
+
   remoteCanvas.addEventListener("mousemove", (e) => {
     if (!connected || performance.now() - lastRealTouchAt < 450) return;
     if (!virtualCursor.classList.contains("hidden")) {
       virtualCursor.classList.add("hidden");
     }
-    const now = performance.now();
-    if (now - lastMoveSentAt < 18) return; // ~55 Hz smooth throttle
-    lastMoveSentAt = now;
     const pt = getNormalizedCoords(e.clientX, e.clientY);
     cursorX = pt.x;
     cursorY = pt.y;
+
+    // Higher rate while dragging (28ms), lean rate while hovering (45ms) so network queue stays empty!
+    const minGap = e.buttons !== 0 ? 28 : 45;
+    const now = performance.now();
+    if (moveSettleTimer) {
+      clearTimeout(moveSettleTimer);
+      moveSettleTimer = null;
+    }
+    if (now - lastMoveSentAt < minGap) {
+      moveSettleTimer = setTimeout(() => {
+        lastMoveSentAt = performance.now();
+        emitMouse("move", "left", cursorX, cursorY);
+      }, minGap);
+      return;
+    }
+    lastMoveSentAt = now;
     emitMouse("move", "left", pt.x, pt.y);
   });
 
