@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Fliqx Connect — Remote Desktop Support | fliqxsmartsolution.com</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- LOGIN VIEW -->
+  <div id="login-view" class="view active">
+    <div class="login-card">
+      <div class="brand-header">
+        <div class="brand-logo">FC</div>
+        <div>
+          <h1>Fliqx Connect</h1>
+          <p class="subtitle">Fliqx Smart Solution • fliqxsmartsolution.com</p>
+        </div>
+      </div>
+
+      <form id="connect-form" autocomplete="off">
+        <div class="field">
+          <label for="partner-id">Partner ID</label>
+          <input
+            id="partner-id"
+            type="tel"
+            inputmode="numeric"
+            placeholder="123 456 789"
+            maxlength="11"
+            required
+          />
+        </div>
+
+        <div class="field">
+          <label for="partner-pw">Password</label>
+          <input
+            id="partner-pw"
+            type="password"
+            placeholder="Enter 6-digit or Unattended Password"
+            required
+          />
+        </div>
+
+        <div class="field">
+          <label for="quality-preset">Connection Mode</label>
+          <select id="quality-preset">
+            <option value="balanced">Balanced (Recommended - 20 FPS)</option>
+            <option value="hd">High Quality LAN / Wi-Fi (25 FPS HD)</option>
+            <option value="mobile">Fast Mobile Data / 4G (12 FPS Low Data)</option>
+          </select>
+        </div>
+
+        <div id="login-error" class="error-banner hidden"></div>
+
+        <button type="submit" id="btn-connect" class="primary-btn">
+          Connect &amp; Control PC
+        </button>
+      </form>
+
+      <div class="login-footer">
+        <span id="server-status-pill" class="pill">Checking server...</span>
+        <span class="hint">Works on Windows, Mac, Android &amp; iOS</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- WORKSPACE / REMOTE CONTROL VIEW -->
+  <div id="workspace-view" class="view">
+    <!-- Top Control Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="live-dot"></span>
+        <div class="host-meta">
+          <strong id="remote-hostname">Remote PC</strong>
+          <small id="remote-stats">-- FPS | -- KB/s</small>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <select id="monitor-select" class="compact-select" title="Switch Monitor"></select>
+        <select id="stream-preset" class="compact-select" title="Stream Quality">
+          <option value="balanced">Balanced</option>
+          <option value="hd">HD Quality</option>
+          <option value="mobile">Mobile Fast</option>
+        </select>
+        <button id="btn-mode-toggle" class="tool-btn" title="Switch Touch Mode">
+          Trackpad
+        </button>
+        <button id="btn-kbd-bar" class="tool-btn" title="Keyboard &amp; Shortcuts">
+          Keys
+        </button>
+        <button id="btn-clipboard" class="tool-btn" title="Clipboard Sync">
+          Clip
+        </button>
+        <button id="btn-files" class="tool-btn" title="Send File to PC">
+          File
+        </button>
+        <button id="btn-chat" class="tool-btn" title="Live Chat">
+          Chat <span id="chat-badge" class="badge hidden">0</span>
+        </button>
+        <button id="btn-fullscreen" class="tool-btn" title="Fullscreen">
+          Full
+        </button>
+        <button id="btn-disconnect" class="danger-btn" title="End Session">
+          End
+        </button>
+      </div>
+    </header>
+
+    <!-- Collapsible Keyboard & Mobile Text Bar -->
+    <div id="keyboard-drawer" class="subbar hidden">
+      <div class="mobile-type-row">
+        <input
+          id="mobile-text-input"
+          type="text"
+          placeholder="Type text on mobile/PC and press Send or Enter..."
+          autocomplete="off"
+        />
+        <button id="btn-send-text" class="accent-btn">Send Text</button>
+        <button id="btn-key-bksp" class="key-chip">Bksp</button>
+        <button id="btn-key-enter" class="key-chip">Enter</button>
+      </div>
+      <div class="shortcut-strip">
+        <button class="key-chip" data-combo="win">Win</button>
+        <button class="key-chip" data-combo="alt+tab">Alt+Tab</button>
+        <button class="key-chip" data-combo="win+d">Desktop</button>
+        <button class="key-chip" data-combo="ctrl+c">Ctrl+C</button>
+        <button class="key-chip" data-combo="ctrl+v">Ctrl+V</button>
+        <button class="key-chip" data-combo="ctrl+a">Ctrl+A</button>
+        <button class="key-chip" data-combo="ctrl+z">Ctrl+Z</button>
+        <button class="key-chip" data-key="Escape">Esc</button>
+        <button class="key-chip" data-key="Tab">Tab</button>
+        <button class="key-chip" data-key="Delete">Del</button>
+        <button class="key-chip" data-key="ArrowUp">Up</button>
+        <button class="key-chip" data-key="ArrowDown">Down</button>
+        <button class="key-chip" data-key="ArrowLeft">Left</button>
+        <button class="key-chip" data-key="ArrowRight">Right</button>
+        <button class="key-chip" data-combo="alt+f4">Alt+F4</button>
+      </div>
+    </div>
+
+    <!-- Remote Screen Stage -->
+    <main id="screen-stage" class="screen-stage" tabindex="0">
+      <div id="canvas-wrap" class="canvas-wrap">
+        <canvas id="remote-canvas"></canvas>
+        <!-- Virtual crosshair shown in Mobile Trackpad mode -->
+        <div id="virtual-cursor" class="virtual-cursor hidden"></div>
+      </div>
+      <div id="waiting-overlay" class="waiting-overlay">
+        <div class="spinner"></div>
+        <p>Receiving live screen stream...</p>
+      </div>
+    </main>
+
+    <!-- Mobile Trackpad & Zoom Bottom Action Dock -->
+    <footer id="mobile-dock" class="mobile-dock">
+      <div class="dock-buttons">
+        <button id="mob-left-click" class="dock-btn primary-dock">Left Click</button>
+        <button id="mob-dbl-click" class="dock-btn">Dbl Click</button>
+        <button id="mob-right-click" class="dock-btn">Right Click</button>
+        <button id="mob-drag-toggle" class="dock-btn">Hold Drag</button>
+        <button id="mob-scroll-up" class="dock-btn">Scroll ▲</button>
+        <button id="mob-scroll-down" class="dock-btn">Scroll ▼</button>
+      </div>
+      <div class="zoom-row">
+        <label for="zoom-range">Zoom:</label>
+        <input id="zoom-range" type="range" min="100" max="250" step="10" value="100" />
+        <span id="zoom-label">100%</span>
+      </div>
+    </footer>
+
+    <!-- Side Panel: Chat -->
+    <aside id="chat-panel" class="side-panel hidden">
+      <div class="panel-header">
+        <h3>Live Support Chat</h3>
+        <button class="close-panel" data-close="chat-panel">✕</button>
+      </div>
+      <div id="chat-messages" class="chat-messages"></div>
+      <form id="chat-form" class="chat-form">
+        <input id="chat-input" type="text" placeholder="Message remote user..." autocomplete="off" />
+        <button type="submit" class="accent-btn">Send</button>
+      </form>
+    </aside>
+
+    <!-- Side Panel: File Transfer -->
+    <aside id="files-panel" class="side-panel hidden">
+      <div class="panel-header">
+        <h3>File Transfer to Host PC</h3>
+        <button class="close-panel" data-close="files-panel">✕</button>
+      </div>
+      <div class="panel-body">
+        <p class="panel-note">
+          Files sent from your PC or Mobile are saved directly to the Host PC's
+          <code>Downloads\FliqxConnect_Received</code> folder.
+        </p>
+        <input id="file-picker" type="file" multiple class="file-input" />
+        <button id="btn-upload-files" class="primary-btn">Send Selected File(s)</button>
+        <div id="file-transfer-list" class="transfer-list"></div>
+      </div>
+    </aside>
+
+    <!-- Side Panel: Clipboard Sync -->
+    <aside id="clipboard-panel" class="side-panel hidden">
+      <div class="panel-header">
+        <h3>Remote Clipboard Sync</h3>
+        <button class="close-panel" data-close="clipboard-panel">✕</button>
+      </div>
+      <div class="panel-body">
+        <textarea
+          id="clipboard-textarea"
+          rows="6"
+          placeholder="Paste text here to send to Remote PC, or fetch Remote PC clipboard..."
+        ></textarea>
+        <div class="btn-row">
+          <button id="btn-push-clip" class="accent-btn">Send to Remote PC</button>
+          <button id="btn-pull-clip" class="tool-btn">Fetch from Remote PC</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
