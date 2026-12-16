@@ -188,13 +188,18 @@
     <!-- Side Panel: File Transfer -->
     <aside id="files-panel" class="side-panel hidden">
       <div class="panel-header">
-        <h3>File Transfer to Host PC</h3>
+        <h3>Two-Way File Copy &amp; Transfer</h3>
         <button class="close-panel" data-close="files-panel">✕</button>
       </div>
       <div class="panel-body">
         <p class="panel-note">
-          Files sent from your PC or Mobile are saved directly to the Host PC's
-          <code>Downloads\FliqxConnect_Received</code> folder.
+          <strong>Remote PC → Your PC:</strong> Remote PC par kisi bhi file ko Copy (<code>Ctrl+C</code> / Right-Click Copy) karein aur neeche click karein:
+        </p>
+        <button id="btn-download-remote-file" class="accent-btn" style="width:100%;margin-bottom:14px;">
+          ⬇ Download Copied File from Remote PC
+        </button>
+        <p class="panel-note">
+          <strong>Your PC → Remote PC:</strong> Screen par file <strong>Drag &amp; Drop</strong> karein, <strong>Ctrl+V</strong> karein, ya neeche se select karein (file <code>Downloads\FliqxConnect_Received</code> aur Remote Clipboard dono me jayegi):
         </p>
         <input id="file-picker" type="file" multiple class="file-input" />
         <button id="btn-upload-files" class="primary-btn">Send Selected File(s)</button>
