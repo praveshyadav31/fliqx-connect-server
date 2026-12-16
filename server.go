@@ -233,7 +233,13 @@ func (hub *Hub) Handler(staticFS fs.FS) http.Handler {
 		}
 		_ = json.NewEncoder(w).Encode(resp)
 	})
-	mux.Handle("/", http.FileServer(http.FS(staticFS)))
+	fileServer := http.FileServer(http.FS(staticFS))
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+		w.Header().Set("Pragma", "no-cache")
+		w.Header().Set("Expires", "0")
+		fileServer.ServeHTTP(w, r)
+	})
 	return mux
 }
 
