@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#0f172a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>Fliqx Connect — Remote Desktop Support | fliqxsmartsolution.com</title>
-  <link rel="manifest" href="/manifest.json" />
-  <link rel="stylesheet" href="/style.css" />
+  <link rel="manifest" href="/manifest.json?v=6" />
+  <link rel="stylesheet" href="/style.css?v=6" />
 </head>
 <body>
   <!-- LOGIN VIEW -->
@@ -39,19 +39,9 @@
           <input
             id="partner-pw"
             type="password"
-            placeholder="Enter 6-digit or Unattended Password"
+            placeholder="Enter Partner Password"
             required
           />
-        </div>
-
-        <div class="field">
-          <label for="quality-preset">Connection Mode</label>
-          <select id="quality-preset">
-            <option value="fast">Ultra Fast — Zero Mouse Lag (Recommended)</option>
-            <option value="balanced">Balanced Quality (24 FPS)</option>
-            <option value="hd">HD Sharp Text (High Speed Wi-Fi)</option>
-            <option value="mobile">Mobile Data Saver (4G/5G)</option>
-          </select>
         </div>
 
         <div id="login-error" class="error-banner hidden"></div>
@@ -82,17 +72,11 @@
 
       <div class="topbar-actions">
         <select id="monitor-select" class="compact-select" title="Switch Monitor"></select>
-        <select id="stream-preset" class="compact-select" title="Stream Speed &amp; Quality">
-          <option value="fast">Ultra Fast</option>
-          <option value="balanced">Balanced</option>
-          <option value="hd">HD Quality</option>
-          <option value="mobile">Mobile Fast</option>
-        </select>
         <button id="btn-mode-toggle" class="tool-btn" title="Switch Touch Mode">
           Trackpad
         </button>
-        <button id="btn-kbd-bar" class="tool-btn" title="Keyboard &amp; Shortcuts">
-          Keys
+        <button id="btn-kbd-bar" class="tool-btn" title="Mobile Keyboard &amp; Shortcuts">
+          ⌨ Keyboard
         </button>
         <button id="btn-clipboard" class="tool-btn" title="Clipboard Sync">
           Clip
@@ -116,14 +100,26 @@
     <div id="keyboard-drawer" class="subbar hidden">
       <div class="mobile-type-row">
         <input
+          id="live-kbd-input"
+          type="text"
+          value=" "
+          placeholder="⌨ Live Mobile Typing (Tap &amp; type directly on PC)..."
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          spellcheck="false"
+        />
+        <button id="btn-key-bksp" class="key-chip">⌫ Bksp</button>
+        <button id="btn-key-enter" class="accent-btn">↵ Enter</button>
+      </div>
+      <div class="mobile-type-row">
+        <input
           id="mobile-text-input"
           type="text"
-          placeholder="Type text on mobile/PC and press Send or Enter..."
+          placeholder="Or paste full text / password here &amp; tap Send..."
           autocomplete="off"
         />
         <button id="btn-send-text" class="accent-btn">Send Text</button>
-        <button id="btn-key-bksp" class="key-chip">Bksp</button>
-        <button id="btn-key-enter" class="key-chip">Enter</button>
       </div>
       <div class="shortcut-strip">
         <button class="key-chip" data-combo="win">Win</button>
@@ -160,6 +156,7 @@
     <!-- Mobile Trackpad & Zoom Bottom Action Dock -->
     <footer id="mobile-dock" class="mobile-dock">
       <div class="dock-buttons">
+        <button id="mob-open-kbd" class="dock-btn primary-dock">⌨ Type</button>
         <button id="mob-left-click" class="dock-btn primary-dock">Left Click</button>
         <button id="mob-dbl-click" class="dock-btn">Dbl Click</button>
         <button id="mob-right-click" class="dock-btn">Right Click</button>
@@ -229,6 +226,6 @@
     </aside>
   </div>
 
-  <script src="/app.js"></script>
+  <script src="/app.js?v=6"></script>
 </body>
 </html>
